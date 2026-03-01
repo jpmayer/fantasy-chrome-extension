@@ -1,68 +1,39 @@
-const generatePowerRanking = (rankingList, title, downloadImageFunction) => {
+const generatePowerRanking = async (rankingList, title, downloadImageFunction) => {
   isOverridePowerRanking = true;
-  // Get trending stat
-  leagueDatabase.webdb.db.transaction((tx) => {
-    tx.executeSql("SELECT manager, week, year, ranking FROM rankings " +
-      "WHERE week = ? AND year = ? ", [currentWeek - 1, selectedYear],
-      (tx, tr) => {
-        // get sacko overrides from local storage
-        chrome.storage.sync.get(['league-' + leagueId], (response) => {
-          const leagueDict = response['league-' + leagueId];
+  const { rankings } = await getLeagueData(leagueId);
+  const lastWeekRows = rankings.filter(r => r.week == currentWeek - 1 && r.year == selectedYear);
+  const lastWeeksRanking = lastWeekRows.length ? {} : null;
+  lastWeekRows.forEach(r => {
+    lastWeeksRanking[r.manager] = { manager: r.manager, week: r.week, year: r.year, place: r.ranking };
+  });
 
-          let lastWeeksRanking = (tr.rows.length > 0) ? {} : null;
+  const response = await chrome.storage.sync.get(['league-' + leagueId]);
+  const leagueDict = response['league-' + leagueId] || {};
 
-          for(var r = 0; r < tr.rows.length; r++) {
-            lastWeeksRanking[tr.rows[r].manager] = {
-              manager: tr.rows[r].manager,
-              week: tr.rows[r].week,
-              year: tr.rows[r].year,
-              place: tr.rows[r].ranking
-            };
-          }
-
-          let resultString = "<div id='powerRanking'>";
-          resultString = resultString + "<table>";
-          resultString = resultString + "<tr> <th colspan='5'><h3>" + title + "</h3></th> </tr>";
-          resultString = resultString + "<tr> <td class='center'><b>Rank</b></td><td colspan='2' class='center'><b>Team / Record</b></td><td class='center'><b>Trending</b></td><td class='center'><b>Comments</b></td></tr>";
-          rankingList.forEach((ranking) => {
-            let manager = ranking.manager;
-            let record = getTeamRecord(selectedYearLeagueSettings.teams, manager);
-            let lwr = (lastWeeksRanking && lastWeeksRanking[manager]) ? lastWeeksRanking[manager] : null;
-            resultString = resultString + generateHTMLRowForPowerRanking(ranking, record, lwr, leagueDict);
-          })
-          resultString = resultString + "</table></div><style>";
-          let circleWidth = 60;
-          let circleCount = 0
-          let circleMid = rankingList.length / 2
-          let cicleChild = 3
-          rankingList.forEach((ranking) => {
-            let backgroundColor = (circleCount < circleMid) ? "#1D7225;" : "firebrick;";
-            resultString = resultString + "tr.rank:nth-child(" + cicleChild + ") .ranking {"
-            resultString = resultString + "  background: " + backgroundColor
-            resultString = resultString + "  width: " + circleWidth + "px;"
-            resultString = resultString + "  height: " + circleWidth + "px;"
-            resultString = resultString + "  line-height: " + circleWidth + "px;"
-            resultString = resultString + "}"
-            if(circleCount === circleMid - 1) {
-                circleWidth = circleWidth
-            } else if(circleCount < circleMid) {
-              circleWidth = circleWidth - 5
-            } else {
-              circleWidth = circleWidth + 5
-            }
-            circleCount = circleCount + 1
-            cicleChild = cicleChild + 1
-          });
-          resultString = resultString + "</style>";
-
-          downloadImageFunction(resultString);
-        });
-      }, errorHandler);
-    });
-
-}
+  let resultString = "<div id='powerRanking'><table>";
+  resultString += "<tr><th colspan='5'><h3>" + title + "</h3></th></tr>";
+  resultString += "<tr><td class='center'><b>Rank</b></td><td colspan='2' class='center'><b>Team / Record</b></td><td class='center'><b>Trending</b></td><td class='center'><b>Comments</b></td></tr>";
+  rankingList.forEach((ranking) => {
+    const manager = ranking.manager;
+    const record = getTeamRecord(selectedYearLeagueSettings.teams, manager);
+    const lwr = (lastWeeksRanking && lastWeeksRanking[manager]) ? lastWeeksRanking[manager] : null;
+    resultString += generateHTMLRowForPowerRanking(ranking, record, lwr, leagueDict);
+  });
+  resultString += "</table></div><style>";
+  let circleWidth = 60, circleCount = 0, circleMid = rankingList.length / 2, cicleChild = 3;
+  rankingList.forEach(() => {
+    const backgroundColor = (circleCount < circleMid) ? "#1D7225;" : "firebrick;";
+    resultString += "tr.rank:nth-child(" + cicleChild + ") .ranking { background: " + backgroundColor + " width: " + circleWidth + "px; height: " + circleWidth + "px; line-height: " + circleWidth + "px; }";
+    if (circleCount !== circleMid - 1) circleWidth = circleCount < circleMid ? circleWidth - 5 : circleWidth + 5;
+    circleCount++;
+    cicleChild++;
+  });
+  resultString += "</style>";
+  downloadImageFunction(resultString);
+};
 
 const generateHTMLRowForPowerRanking = (ranking, record, lastWeeksRanking, leagueDict) => {
+  record = record || { wins: 0, losses: 0, ties: 0, teamName: '', image: '' };
   let delta = (lastWeeksRanking) ? parseInt(ranking.place) - parseInt(lastWeeksRanking.place) : 0;
   let lastWeekPositionString = (lastWeeksRanking) ? 'Last Week: ' + lastWeeksRanking.place : '';
   let managerName = (leagueDict && leagueDict.managerMap && leagueDict.managerMap[ranking.manager]) ? leagueDict.managerMap[ranking.manager] : ranking.manager;

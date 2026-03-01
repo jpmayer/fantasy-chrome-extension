@@ -1,59 +1,342 @@
-<style>
-  .header {
-    width:500px;
-    background-color:#1D7225;
-    color:white;
-    text-align:center;
-    border-radius: 3px 3px 0px 0px;
-  }
-  .column1 {
-    width:250px;
-    padding-left:5px;
-    background-color:#6DBB75;
-    text-align:left;
-  }
-  .column2 {
-    background-color:#6DBB75;
-    text-align:center;
-    width:75px
-  }
-  .column3 {
-    background-color:#6DBB75;
-    text-align:center;
-    padding-left:5px
-  }
-  .odd{
-    background-color:#F2F2E8;
-  }
-  .even{
-    background-color:#F8F8F2;
-  }
-  .center{
-    text-align:center;
-  }
-  .recordType{
-    width:250px;
-    padding-left:5px;
-    padding-top:5px;
-  }
-  #recordBook{
-    width:600px;
-    position:relative;
-    margin-left:auto;
-    margin-right:auto;
-    font:normal 10px verdana;
-  }
-  #recordBook h3 {
-    margin: 0px;
-  }
-  #recordBook table {
-    border:0px solid black;
-    font-size:12px;
-    width:100%;
-  }
-  #recordBook th {
-    width:500px;
-    background-color:#1D7225;
-    color:white;
-  }
-</style>
+/* Record Book and Team Performance tables - token-based, minimal style */
+
+.tab-loading {
+  color: var(--color-text-muted, #666);
+  padding: var(--space-md);
+  margin: 0;
+}
+
+/* Record Book table */
+#record-book-table .column1 {
+  width: 38%;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  text-align: left;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  box-sizing: border-box;
+}
+
+#record-book-table .column2 {
+  background: var(--color-bg-alt);
+  text-align: center;
+  width: 14%;
+  padding: var(--space-xs) var(--space-sm);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+#record-book-table .column3 {
+  background: var(--color-bg-alt);
+  text-align: left;
+  width: 48%;
+  padding: var(--space-xs) var(--space-sm);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  box-sizing: border-box;
+}
+
+#record-book-table .odd {
+  background: var(--color-surface);
+  transition: background var(--transition-fast);
+}
+
+#record-book-table .odd:hover {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+#record-book-table .even {
+  background: var(--color-bg-alt);
+  transition: background var(--transition-fast);
+}
+
+#record-book-table .even:hover {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+#record-book-table .center {
+  text-align: center;
+}
+
+#record-book-table .recordType {
+  padding: var(--space-xs) var(--space-sm);
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  box-sizing: border-box;
+}
+
+#record-book-table #recordBook {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+  margin: 0;
+  font-family: var(--font-sans);
+}
+
+#record-book-table #recordBook h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+#record-book-table #recordBook table {
+  border: 0;
+  font-size: var(--text-sm);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+#record-book-table #recordBook th {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  padding: var(--space-sm) var(--space-md);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+#record-book-table #recordBook td {
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-xs) var(--space-sm);
+  box-sizing: border-box;
+}
+
+#record-book-table #recordBook td:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#record-book-table #recordBook td:nth-child(3) {
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+#record-book-table #recordBook table.top10-weeks {
+  margin-top: var(--space-lg);
+}
+
+/* History tab - All Time Team Performance table (same structure as team-performance) */
+#history-table .odd {
+  background: var(--color-surface);
+  transition: background var(--transition-fast);
+}
+
+#history-table .odd:hover {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+#history-table .even {
+  background: var(--color-bg-alt);
+  transition: background var(--transition-fast);
+}
+
+#history-table .even:hover {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+#history-table .center {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#history-table #teamPerformance {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+  margin: 0;
+  font-family: var(--font-sans);
+}
+
+#history-table #teamPerformance h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+#history-table #teamPerformance table {
+  border: 0;
+  font-size: var(--text-xs);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+#history-table #teamPerformance th {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  padding: var(--space-xs) var(--space-sm);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+#history-table #teamPerformance td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 2px var(--space-xs);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+#history-table #teamPerformance td:first-child {
+  width: 4%;
+  font-variant-numeric: tabular-nums;
+}
+
+#history-table #teamPerformance td:nth-child(2) {
+  width: 28%;
+  color: var(--color-text);
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+#history-table #teamPerformance td:nth-child(3),
+#history-table #teamPerformance td:nth-child(4),
+#history-table #teamPerformance td:nth-child(5),
+#history-table #teamPerformance td:nth-child(6) {
+  width: 6%;
+  font-variant-numeric: tabular-nums;
+}
+
+#history-table #teamPerformance td:nth-child(7),
+#history-table #teamPerformance td:nth-child(8) {
+  width: 10%;
+  font-variant-numeric: tabular-nums;
+}
+
+#history-table #teamPerformance td:nth-child(9),
+#history-table #teamPerformance td:nth-child(10) {
+  width: 9%;
+  font-variant-numeric: tabular-nums;
+}
+
+#history-table .leader-header td {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-xs);
+  padding: var(--space-xs) var(--space-sm);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+/* Team Performance table (legacy - kept for reference) */
+#team-performance-table .odd {
+  background: var(--color-surface);
+  transition: background var(--transition-fast);
+}
+
+#team-performance-table .odd:hover {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+#team-performance-table .even {
+  background: var(--color-bg-alt);
+  transition: background var(--transition-fast);
+}
+
+#team-performance-table .even:hover {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+#team-performance-table .center {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#team-performance-table #teamPerformance {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+  margin: 0;
+  font-family: var(--font-sans);
+}
+
+#team-performance-table #teamPerformance h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+#team-performance-table #teamPerformance table {
+  border: 0;
+  font-size: var(--text-sm);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+#team-performance-table #teamPerformance th {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  padding: var(--space-sm) var(--space-md);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+#team-performance-table #teamPerformance td {
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-xs) var(--space-sm);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+#team-performance-table #teamPerformance td:first-child {
+  width: 4%;
+  font-variant-numeric: tabular-nums;
+}
+
+#team-performance-table #teamPerformance td:nth-child(2) {
+  width: 32%;
+  color: var(--color-text);
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+#team-performance-table #teamPerformance td:nth-child(3),
+#team-performance-table #teamPerformance td:nth-child(4),
+#team-performance-table #teamPerformance td:nth-child(5) {
+  width: 7%;
+  font-variant-numeric: tabular-nums;
+}
+
+#team-performance-table #teamPerformance td:nth-child(6),
+#team-performance-table #teamPerformance td:nth-child(7) {
+  width: 11%;
+  font-variant-numeric: tabular-nums;
+}
+
+#team-performance-table #teamPerformance td:nth-child(8),
+#team-performance-table #teamPerformance td:nth-child(9) {
+  width: 10%;
+  font-variant-numeric: tabular-nums;
+}
+
+#team-performance-table .leader-header td {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  padding: var(--space-xs) var(--space-sm);
+  box-sizing: border-box;
+  text-align: center;
+}

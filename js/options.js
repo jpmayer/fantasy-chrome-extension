@@ -4,9 +4,6 @@ let leagueNameMap = null;
 const container = document.getElementById('container-body');
 const leagueSelector = document.getElementById('league-selector');
 const categories = document.getElementsByClassName('category');
-const leagueDatabase = {};
-leagueDatabase.webdb = {};
-leagueDatabase.webdb.db = null;
 const saveButton = document.getElementById('save');
 const resetButton = document.getElementById('reset');
 const scriptButton = document.getElementById('script');
@@ -66,14 +63,11 @@ const powerRankingOptionsDiv = document.getElementById('power-ranking-options');
 const managerTable = document.getElementById('manager-override');
 const managerImageTable = document.getElementById('pictures-override');
 const sackoTable = document.getElementById('sacko-override');
+const ownerOverridesTable = document.getElementById('owner-overrides-by-year');
+const addOwnerOverrideBtn = document.getElementById('add-owner-override');
 
 let os = 'mac';
 let numColumns = 60;
-
-const errorHandler = (transaction, error) => {
-  alert("Error processing SQL: "+ error.message);
-  return true;
-}
 
 let yearArray = [];
 let managerArray = [];
@@ -81,6 +75,7 @@ let managerYearMap = {};
 let managerImageMap = {};
 let sackoMap = null;
 let managerMap = null;
+let ownerOverridesByYear = [];
 let lastSync = null;
 
 for(var h = 0; h < categories.length; h++) {
@@ -110,19 +105,14 @@ showLoserCheckbox.addEventListener('change', (event) => {
   alert("Changing this setting will require the database be refreshed for the change to affect already recorded records.");
 });
 
-const updateOptionsForLeague = () => {
+const updateOptionsForLeague = async () => {
   yearArray = []; managerArray = [];
   managerYearMap = {};
   managerImageMap = {};
-  sackoMap = null; managerMap = null; lastSync = null;
-  leagueDatabase.webdb.open = () => {
-    var dbSize = 5 * 1024 * 1024; // 5MB
-    leagueDatabase.webdb.db = openDatabase((currentLeague), "1", "League Database", dbSize);
-  }
-
-  leagueDatabase.webdb.open();
-  chrome.storage.sync.get([currentLeague], (response) => {
-    const data = response[currentLeague];
+  sackoMap = null; managerMap = null; ownerOverridesByYear = []; lastSync = null;
+  const leagueId = (currentLeague || '').replace(/^league-/, '');
+  chrome.storage.sync.get([currentLeague], async (response) => {
+    const data = response[currentLeague] || {};
     lastSync = data.lastSync;
     QBG.value = (data.QBG) ? data.QBG.score : null;
     QBS.value = (data.QBS) ? data.QBS.score : null;
@@ -173,36 +163,23 @@ const updateOptionsForLeague = () => {
     collapseIconsCheckbox.checked = (data.areIconsCollapsed) ? data.areIconsCollapsed : false;
     playerRecordHideCheckbox.checked = (data.hidePlayerRecords) ? data.hidePlayerRecords : false;
 
-    //get options from database
-    const query = 'SELECT DISTINCT year FROM matchups';
-    const query2 = 'SELECT DISTINCT manager, year FROM matchups';
-    leagueDatabase.webdb.db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          for(var i = 0; i < rs.rows.length; i++) {
-            yearArray.push(rs.rows[i].year);
-          }
-          tx.executeSql(query2, [],
-            (tx, rs2) => {
-              for(var m = 0; m < rs2.rows.length; m++) {
-                if(managerYearMap[rs2.rows[m].year]) {
-                  managerYearMap[rs2.rows[m].year].push(rs2.rows[m].manager);
-                } else {
-                  managerYearMap[rs2.rows[m].year] = [rs2.rows[m].manager];
-                }
-                if(managerArray.indexOf(rs2.rows[m].manager) === -1){
-                  managerArray.push(rs2.rows[m].manager);
-                }
-              }
-              sackoMap = (data.sackoMap) ? data.sackoMap : {};
-              managerMap = (data.managerMap) ? data.managerMap : {};
-              managerImageMap = (data.managerImageMap) ? data.managerImageMap : {};
-              populateManagerAlias(managerArray);
-              populateLastPlaceSelection(yearArray, sackoMap, managerYearMap);
-              populateManagerImageOverride(managerArray);
-            }, errorHandler);
-        }, errorHandler);
+    if (leagueId) {
+      const { matchups } = await getLeagueData(leagueId);
+      yearArray = [...new Set(matchups.map(m => m.year))].sort();
+      matchups.forEach(m => {
+        if (managerYearMap[m.year]) managerYearMap[m.year].push(m.manager);
+        else managerYearMap[m.year] = [m.manager];
+        if (managerArray.indexOf(m.manager) === -1) managerArray.push(m.manager);
       });
+    }
+    sackoMap = data.sackoMap || {};
+    managerMap = data.managerMap || {};
+    ownerOverridesByYear = data.ownerOverridesByYear || [];
+    managerImageMap = data.managerImageMap || {};
+    populateOwnerOverridesByYear(ownerOverridesByYear);
+    populateManagerAlias(managerArray);
+    populateLastPlaceSelection(yearArray, sackoMap, managerYearMap);
+    populateManagerImageOverride(managerArray);
   });
 }
 
@@ -350,6 +327,80 @@ const populateLastPlaceSelection = (years, sackoMap, owners) => {
   leaderBoardOptionsDiv.style['max-height'] = `${newHeight}px`;
 }
 
+const syncOwnerOverridesFromTable = () => {
+  if (!ownerOverridesTable) return;
+  const tbody = ownerOverridesTable.getElementsByTagName('tbody')[0];
+  ownerOverridesByYear = [];
+  for (let i = 0; i < tbody.rows.length; i++) {
+    const row = tbody.rows[i];
+    const yearInput = row.querySelector('input[data-field="fromYear"]');
+    const replaceInput = row.querySelector('input[data-field="fromOwner"]');
+    const withInput = row.querySelector('input[data-field="toOwner"]');
+    if (yearInput && replaceInput && withInput) {
+      const fromYear = parseInt(yearInput.value, 10);
+      const fromOwner = (replaceInput.value || '').trim();
+      const toOwner = (withInput.value || '').trim();
+      if (fromOwner || toOwner) {
+        ownerOverridesByYear.push({
+          fromYear: isNaN(fromYear) ? (new Date()).getFullYear() : fromYear,
+          fromOwner: fromOwner || '',
+          toOwner: toOwner || ''
+        });
+      }
+    }
+  }
+};
+
+const addOwnerOverrideRow = (override = {}) => {
+  const tbody = ownerOverridesTable.getElementsByTagName('tbody')[0];
+  const row = document.createElement('tr');
+  const yearInput = document.createElement('input');
+  yearInput.setAttribute('type', 'number');
+  yearInput.setAttribute('data-field', 'fromYear');
+  yearInput.setAttribute('placeholder', '2024');
+  yearInput.value = override.fromYear != null ? override.fromYear : (new Date()).getFullYear();
+  yearInput.style.width = '80px';
+  const replaceInput = document.createElement('input');
+  replaceInput.setAttribute('type', 'text');
+  replaceInput.setAttribute('data-field', 'fromOwner');
+  replaceInput.setAttribute('placeholder', 'Andrew Pang');
+  replaceInput.value = override.fromOwner || '';
+  replaceInput.style.width = '140px';
+  const withInput = document.createElement('input');
+  withInput.setAttribute('type', 'text');
+  withInput.setAttribute('data-field', 'toOwner');
+  withInput.setAttribute('placeholder', 'Matt Murphy');
+  withInput.value = override.toOwner || '';
+  withInput.style.width = '140px';
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.textContent = 'Remove';
+  removeBtn.addEventListener('click', () => {
+    row.remove();
+    syncOwnerOverridesFromTable();
+  });
+  [yearInput, replaceInput, withInput].forEach((el) => {
+    el.addEventListener('input', syncOwnerOverridesFromTable);
+    el.addEventListener('change', syncOwnerOverridesFromTable);
+  });
+  row.appendChild(document.createElement('td')).appendChild(yearInput);
+  row.appendChild(document.createElement('td')).appendChild(replaceInput);
+  row.appendChild(document.createElement('td')).appendChild(withInput);
+  row.appendChild(document.createElement('td')).appendChild(removeBtn);
+  tbody.appendChild(row);
+  syncOwnerOverridesFromTable();
+};
+
+const populateOwnerOverridesByYear = (overrides) => {
+  const tbody = ownerOverridesTable.getElementsByTagName('tbody')[0];
+  tbody.innerHTML = '';
+  (overrides || []).forEach((o) => addOwnerOverrideRow(o));
+};
+
+if (addOwnerOverrideBtn) {
+  addOwnerOverrideBtn.addEventListener('click', () => addOwnerOverrideRow());
+}
+
 const generateManagerDropdown = (managers, selectedManager, year) => {
   let selectManager = document.createElement('select');
   selectManager.setAttribute('data-year', year);
@@ -361,7 +412,7 @@ const generateManagerDropdown = (managers, selectedManager, year) => {
   noneOption.innerHTML = '';
   selectManager.appendChild(noneOption);
 
-  managers[year].forEach((manager) => {
+  (managers[year] || []).forEach((manager) => {
     let managerOption = document.createElement('option');
     managerOption.setAttribute('value', manager);
     managerOption.innerHTML = manager;
@@ -375,11 +426,12 @@ const generateManagerDropdown = (managers, selectedManager, year) => {
 
 
 saveButton.onclick = (element) => {
+  syncOwnerOverridesFromTable();
   const savedObject = {};
   savedObject[currentLeague] = {QBG: { score: QBG.value, name: QBGName.value, date: QBGDate.value }, QBS: { score: QBS.value, name: QBSName.value, date: QBSDate.value }, RBG: { score: RBG.value, name: RBGName.value, date: RBGDate.value }, RBS: { score: RBS.value, name: RBSName.value, date: RBSDate.value },
     WRG: { score: WRG.value, name: WRGName.value, date: WRGDate.value }, WRS: { score: WRS.value, name: WRSName.value, date: WRSDate.value }, TEG: { score: TEG.value, name: TEGName.value, date: TEGDate.value }, TES: { score: TES.value, name: TESName.value, date: TESDate.value },
     DSTG: { score: DSTG.value, name: DSTGName.value, date: DSTGDate.value }, DSTS: { score: DSTS.value, name: DSTSName.value, date: DSTSDate.value }, KG: { score: KG.value, name: KGName.value, date: KGDate.value }, KS: { score: KS.value, name: KSName.value, date: KSDate.value },
-    lastSync: lastSync, sackoMap: sackoMap, managerMap: managerMap, managerImageMap: managerImageMap, lastPlaceName: lastPlaceNameInput.value, averageLineName: averageLineNameInput.value,
+    lastSync: lastSync, sackoMap: sackoMap, managerMap: managerMap, ownerOverridesByYear: ownerOverridesByYear, managerImageMap: managerImageMap, lastPlaceName: lastPlaceNameInput.value, averageLineName: averageLineNameInput.value,
     hideAverageLine: hideAverageLineCheckbox.checked, track3rdPlaceGame: show3rdPlaceCheckbox.checked, trackLosers: showLoserCheckbox.checked, hideTeamNames: hideTeamNamesCheckbox.checked, showTeamPictures: showPicturesCheckbox.checked, areIconsCollapsed: collapseIconsCheckbox.checked, hidePlayerRecords: playerRecordHideCheckbox.checked };
   chrome.storage.sync.set(savedObject, () => {
     alert("saved");
@@ -390,14 +442,6 @@ resetButton.onclick = (element) => {
   updateOptionsForLeague();
 }
 
-scriptButton.onclick = (element) => {
-  if(confirm('Are you sure you want to run this script?')) {
-    leagueDatabase.webdb.db.transaction((tx) => {
-      tx.executeSql(customScript.value, [],
-        (tx, rs) => {
-          customScript.value = "";
-          alert('Success');
-        });
-      }, errorHandler);
-  }
+scriptButton.onclick = () => {
+  alert('Custom SQL scripts are no longer supported. Data is now stored in chrome.storage.local.');
 }

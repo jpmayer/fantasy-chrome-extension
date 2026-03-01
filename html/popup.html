@@ -1,19 +1,21 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <link rel="stylesheet" type="text/css" href="../css/design-tokens.css">
     <link rel="stylesheet" type="text/css" href="../css/popup.css">
+    <link rel="stylesheet" type="text/css" href="../css/record-book.css">
+    <link rel="stylesheet" type="text/css" href="../css/team-performance.css">
   </head>
   <body>
     <div class="popup-container">
       <div class="header">
-        LM Note Generator For ESPN Fantasy Football
+        Woody's Fantasy Football Extension
       </div>
-      <div class="container">
+      <div class="container" id="current-week-container" style="display:none;">
         <div class="container-row">
           <label for="periodId">Current Week:</label>
-          <input type="number" id="periodId" name="periodId" min="1" max="18">
+          <input type="number" id="periodId" name="periodId" min="1" max="18" value="1">
         </div>
-      </div>
       </div>
       <div class="container">
         <div class="sub-header">
@@ -23,42 +25,40 @@
           <div id="loading-div" style="display:none;">
             <span>Loading...</span>
           </div>
-          <div id="database-info" style="display:inline-block;">
-            <span>Last Updated:</span><span id="database-last-update"></span>
-          </div>
+          <button id="download-csv">Download CSV</button>
           <button id="delete-database">Delete DB</button>
           <button id="update-database">Update</button>
         </div>
-      </div>
-      <div class="container align-center">
-        <div class="sub-header align-left">
-          Generate League History Content
-        </div>
-        <div class="container-row">
-          <div class="col-12 align-left">
-            <button id="all-time-wins">Leader Board</button>
-          </div>
-          <div class="col-12 align-center">
-            <button id="record-book">Record Book</button>
-          </div>
+        <div class="debug-section">
+          <button type="button" id="debug-toggle" class="debug-toggle">Show debug log</button>
+          <div id="debug-log" class="debug-log hidden"></div>
         </div>
       </div>
-      <div class="container align-center">
-        <div class="sub-header align-left">
-          Weekly Power Rankings - <span id="power-ranking-week"></span>
+      <div class="container tabbed-section">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="record-book">Record Book</button>
+          <button class="tab-btn" data-tab="history">History</button>
+          <button class="tab-btn" data-tab="team-performance">Team Performance</button>
         </div>
-        <div class="container-row">
-          <div class="align-right">
-            <table id="power-rankings-table"><tbody></tbody></table>
-            <button id="power-rankings">Generate Weekly Ranking</button>
-          </div>
+        <div id="record-book-tab" class="tab-content active">
+          <div id="record-book-table" class="record-book-scroll"></div>
+        </div>
+        <div id="history-tab" class="tab-content">
+          <div id="history-table" class="record-book-scroll"></div>
+        </div>
+        <div id="team-performance-tab" class="tab-content">
+          <label for="team-select">Team:</label>
+          <select id="team-select">
+            <option value="">Select a team...</option>
+          </select>
+          <div id="team-dashboard" class="team-dashboard-scroll"></div>
         </div>
       </div>
     </div>
   </body>
 </html>
-<script src="../vendor/html2canvas.min.js"></script>
+<script src="../js/storage.js"></script>
 <script src="../js/util.js"></script>
 <script src="../js/recordBook.js"></script>
-<script src="../js/powerRankingUtil.js"></script>
+<script src="../js/teamPerformance.js"></script>
 <script src="../js/popup.js"></script>

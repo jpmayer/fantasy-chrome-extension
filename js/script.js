@@ -5,13 +5,13 @@
 'use strict';
 
 chrome.runtime.onInstalled.addListener(function() {
+  chrome.action.disable();
   chrome.declarativeContent.onPageChanged.removeRules(undefined, function() {
     chrome.declarativeContent.onPageChanged.addRules([{
       conditions: [new chrome.declarativeContent.PageStateMatcher({
-        pageUrl: {hostEquals: 'fantasy.espn.com', pathEquals: '/football/league'},
-      })
-      ],
-        actions: [new chrome.declarativeContent.ShowPageAction()]
+        pageUrl: { hostEquals: 'fantasy.espn.com', pathEquals: '/football/league' }
+      })],
+      actions: [new chrome.declarativeContent.ShowAction()]
     }]);
   });
 });

@@ -1,7 +1,5 @@
-# LM Note Generator For ESPN Fantasy Football
+# Woody's Fantasy Football Extension
 Creates LM Note content for a public ESPN Fantasy Football League.
-
-Chrome store: [link](https://chrome.google.com/webstore/detail/lm-note-generator-for-esp/ahcblhpcealjpkmndgmkdnebbjakicno)
 
 ## Documentation
 
@@ -12,7 +10,7 @@ Chrome store: [link](https://chrome.google.com/webstore/detail/lm-note-generator
 Pull code
 
 ```sh
-$ git clone https://github.com/jpmayer/fantasy-chrome-extension.git
+$ git clone https://github.com/Loftiii/fantasy-chrome-extension.git
 ```
 
 Open Chrome Extensions in browser
@@ -25,7 +23,7 @@ Choose to 'Load Unpacked' and choose the directory of the pulled code. (You may 
 
 Navigate to your ESPN Fantasy Football league homepage. It should have a url like so:
 
-> http://games.espn.com/ffl/leagueoffice?leagueId={leagueId}&seasonId=2018
+> https://fantasy.espn.com/football/league?leagueId={leagueId}&seasonId=2024
 
 Once you are on this page you should see the extension icon in a clickable state. Click to launch to launch the extension as a popup
 
@@ -48,7 +46,7 @@ Navigate to
 
 > [chrome://extensions/](chrome://extensions/)
 
-Find the ESPN LM Note Builder extension in the list.
+Find Woody's Fantasy Football Extension in the list.
 
 Click "Details". Then find and select "Extension options"
 

@@ -7,7 +7,7 @@
     <div>
       <div class="options-container">
         <div class="header">
-          ESPN Fantasy Football League Note Generator Options
+          Woody's Fantasy Football Extension Options
         </div>
         <div id="container-body">
           <div class="sub-header" style="text-align: right;">
@@ -18,7 +18,11 @@
               <span class="accordian-icon" /> Manager Options
             </div>
             <div class="container-row manager-options" id="manager-options">
-              <table id="manager-override"></table>
+              <p style="margin-bottom: 0.5em;">Year-based name overrides (e.g. from 2024 onward, replace X with Y):</p>
+              <table id="owner-overrides-by-year"><thead><tr><th>From Year</th><th>Replace</th><th>With</th><th></th></tr></thead><tbody></tbody></table>
+              <button type="button" id="add-owner-override" style="margin-top: 0.5em;">Add override</button>
+              <p style="margin-top: 0.5em; font-size: 0.9em; color: #666;">Run Update after changing overrides to apply to new data.</p>
+              <table id="manager-override" style="margin-top: 1em;"></table>
             </div>
           </div>
           <div class="container category inactive">
@@ -102,5 +106,6 @@
       </div>
     </div>
   </body>
+  <script src="../js/storage.js"></script>
   <script src="../js/options.js"></script>
 </html>

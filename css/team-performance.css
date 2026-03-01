@@ -1,0 +1,207 @@
+/* Team Performance Dashboard - KPI cards, H2H table, placement chart */
+
+.team-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg, 1rem);
+  font-family: var(--font-sans);
+}
+
+.team-dashboard-loading,
+.team-dashboard-empty {
+  color: var(--color-text-muted, #666);
+  padding: var(--space-md, 0.75rem);
+  margin: 0;
+}
+
+/* KPI section */
+.kpi-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md, 0.75rem);
+}
+
+.kpi-card {
+  flex: 1;
+  min-width: 100px;
+  padding: var(--space-md, 0.75rem);
+  background: var(--color-bg-alt);
+  border-radius: 4px;
+  text-align: center;
+  border: 1px solid var(--color-border);
+}
+
+.kpi-value {
+  display: block;
+  font-size: var(--text-lg, 1.125rem);
+  font-weight: var(--weight-bold, 700);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-label {
+  display: block;
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--color-text-muted, #666);
+  margin-top: var(--space-xs, 0.25rem);
+}
+
+/* H2H table */
+.h2h-section h4,
+.placement-section h4 {
+  margin: 0 0 var(--space-sm, 0.5rem) 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.h2h-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.h2h-table th {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  padding: var(--space-xs, 0.25rem) var(--space-sm, 0.5rem);
+  text-align: left;
+  font-weight: var(--weight-semibold);
+}
+
+.h2h-table th:nth-child(n+2) {
+  text-align: center;
+}
+
+.h2h-table td {
+  padding: var(--space-xs, 0.25rem) var(--space-sm, 0.5rem);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.h2h-table td.center {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.h2h-table .odd {
+  background: var(--color-surface);
+}
+
+.h2h-table .even {
+  background: var(--color-bg-alt);
+}
+
+/* Placement chart - vertical, 1st at top, last at bottom */
+.placement-chart-vertical {
+  display: flex;
+  gap: var(--space-sm, 0.5rem);
+  align-items: stretch;
+  min-height: 180px;
+}
+
+.placement-y-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-text-muted);
+  padding: 2px 0;
+}
+
+.placement-y-top { font-weight: var(--weight-semibold); }
+.placement-y-bottom { font-weight: var(--weight-semibold); }
+
+.placement-bars-container {
+  flex: 1;
+  display: flex;
+  gap: var(--space-xs, 0.25rem);
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.placement-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 24px;
+}
+
+.placement-bar-wrap {
+  width: 100%;
+  height: 140px;
+  background: var(--color-bg-alt);
+  border-radius: 2px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.placement-bar-col .placement-bar {
+  width: 100%;
+  min-height: 4px;
+  background: var(--color-accent);
+  border-radius: 2px 2px 0 0;
+  transition: height 0.2s ease;
+}
+
+.placement-bar-col .placement-place-label {
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--space-xs, 0.25rem);
+  min-height: 1.2em;
+}
+
+.placement-bar-col .placement-label {
+  font-size: var(--text-xs, 0.75rem);
+  margin-top: var(--space-xs, 0.25rem);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Top 10 Players table */
+.top-players-section h4 {
+  margin: 0 0 var(--space-sm, 0.5rem) 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.top-players-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.top-players-table th {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+  padding: var(--space-xs, 0.25rem) var(--space-sm, 0.5rem);
+  text-align: left;
+  font-weight: var(--weight-semibold);
+}
+
+.top-players-table th:nth-child(n+3) {
+  text-align: center;
+}
+
+.top-players-table td {
+  padding: var(--space-xs, 0.25rem) var(--space-sm, 0.5rem);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.top-players-table td.center {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.top-players-table .odd {
+  background: var(--color-surface);
+}
+
+.top-players-table .even {
+  background: var(--color-bg-alt);
+}
+
+.team-dashboard-scroll {
+  overflow-y: auto;
+  max-height: 400px;
+}

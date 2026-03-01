@@ -1,543 +1,370 @@
-const getMostPointsGame = (db, callback) => {
-  let query = "SELECT manager, score, year, week, vs FROM matchups ORDER BY score DESC LIMIT 1"
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            callback(rs.rows[0]);
-          }
-        });
-  });
-}
+'use strict';
 
-const getMostPointsSeason = (db, leagueSettings, callback) => {
-  let query = "SELECT manager, score, year, week FROM matchups"
-  console.log(leagueSettings)
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            var scoreMap = new Map();
-            for(var i=0; i<rs.rows.length; i++) {
-              if(rs.rows[i].week < leagueSettings[rs.rows[i].year].scheduleSettings.matchupPeriodCount+1){
-                //var key = { manager: rs.rows[i].manager, year: rs.rows[i].year };
-                var key = rs.rows[i].manager + "++-++" + rs.rows[i].year;
-                if (scoreMap.has(key)) {
-                  var old = scoreMap.get(key);
-                  scoreMap.set(key, parseFloat(old) + parseFloat(rs.rows[i].score));
-                } else {
-                  scoreMap.set(key, parseFloat(rs.rows[i].score));
-                }
-              }
-            }
-            var maxEntry = { score: -Infinity };
-            for(let [k, v] of scoreMap){
-              if(maxEntry.score < parseFloat(v)){
-                  maxEntry.score = parseFloat(v);
-                  maxEntry.manager = k.split("++-++")[0];
-                  maxEntry.year = k.split("++-++")[1];
-              }
-            }
-            callback(maxEntry);
-          }
-        });
-  });
-}
+const safeMatchupPeriodCount = (ls) => ls?.scheduleSettings?.matchupPeriodCount ?? null;
 
-const getMostPointsMatchup = (db, callback) => {
-  let query = "SELECT manager, matchupTotal, score, year, week, vs, winLoss, isHomeGame FROM matchups ORDER BY matchupTotal DESC LIMIT 1"
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            callback(rs.rows[0]);
-          }
-        });
-  });
-}
+const getMostPointsGame = async (leagueId, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  const sorted = [...matchups].sort((a, b) => parseFloat(b.score || 0) - parseFloat(a.score || 0));
+  callback(sorted.length ? sorted[0] : null);
+};
 
-const getFewestPointsGame = (db, callback) => {
-  let query = "SELECT manager, score, year, week, vs FROM matchups ORDER BY score ASC LIMIT 1"
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            callback(rs.rows[0]);
-          }
-        });
-  });
-}
-
-const getFewestPointsSeason = (db, leagueSettings, callback) => {
-  let query = "SELECT manager, score, year, week FROM matchups"
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            var scoreMap = new Map();
-            for(var i=0; i<rs.rows.length; i++) {
-              if(rs.rows[i].week < leagueSettings[rs.rows[i].year].scheduleSettings.matchupPeriodCount+1){
-                //var key = { manager: rs.rows[i].manager, year: rs.rows[i].year };
-                var key = rs.rows[i].manager + "++-++" + rs.rows[i].year;
-                if (scoreMap.has(key)) {
-                  var old = scoreMap.get(key);
-                  scoreMap.set(key, { score: parseFloat(old.score) + parseFloat(rs.rows[i].score), numGames: old.numGames + 1 });
-                } else {
-                  scoreMap.set(key, { score: parseFloat(rs.rows[i].score), numGames: 1 });
-                }
-              }
-            }
-            var minEntry = { score: Infinity };
-            let hasCompletedSeason = false;
-            for(let [k, v] of scoreMap){
-              let tempYear = k.split("++-++")[1];
-              if (v.numGames === leagueSettings[tempYear].scheduleSettings.matchupPeriodCount){
-                hasCompletedSeason = true;
-                if(minEntry.score > parseFloat(v.score)){
-                    minEntry.score = parseFloat(v.score);
-                    minEntry.manager = k.split("++-++")[0];
-                    minEntry.year = tempYear;
-                }
-              }
-            }
-            if(hasCompletedSeason) callback(minEntry);
-            else callback({
-              score: 'N/A',
-              numGames: 'N/A',
-              manager: 'N/A',
-              year: 'N/A'
-            });
-          }
-        });
-  });
-}
-
-const getFewestPointsMatchup = (db, callback) => {
-  let query = "SELECT manager, matchupTotal, score, year, week, vs, winLoss, isHomeGame FROM matchups ORDER BY matchupTotal ASC LIMIT 1"
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            callback(rs.rows[0]);
-          }
-        });
-  });
-}
-
-const getMostPointsAllowedSeason = (db, leagueSettings, callback) => {
-  let query = "SELECT vs, score, year, week FROM matchups"
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            var scoreMap = new Map();
-            for(var i=0; i<rs.rows.length; i++) {
-              if(rs.rows[i].week < leagueSettings[rs.rows[i].year].scheduleSettings.matchupPeriodCount+1){
-                //var key = { manager: rs.rows[i].manager, year: rs.rows[i].year };
-                var key = rs.rows[i].vs + "-" + rs.rows[i].year;
-                if (scoreMap.has(key)) {
-                  var old = scoreMap.get(key);
-                  var entry = { vs: old.vs, year: old.year, totalPoints: parseFloat(old.totalPoints) + parseFloat(rs.rows[i].score) }
-                  scoreMap.set(key, entry);
-                } else {
-                  var entry = { vs: rs.rows[i].vs, year: rs.rows[i].year, totalPoints: parseFloat(rs.rows[i].score) }
-                  scoreMap.set(key, entry);
-                }
-              }
-            }
-            var maxEntry = { totalPoints: -Infinity };
-            for(let [k, v] of scoreMap){
-              if(maxEntry.totalPoints < parseFloat(v.totalPoints)){
-                  maxEntry.totalPoints = parseFloat(v.totalPoints);
-                  maxEntry.vs = v.vs;
-                  maxEntry.year = v.year;
-              }
-            }
-            callback(maxEntry);
-          }
-        });
-  });
-}
-
-const getFewestPointsAllowedSeason = (db, leagueSettings, callback) => {
-  let query = "SELECT vs, score, year, week FROM matchups"
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            var scoreMap = new Map();
-            for(var i=0; i<rs.rows.length; i++) {
-              if(rs.rows[i].week < leagueSettings[rs.rows[i].year].scheduleSettings.matchupPeriodCount+1){
-                //var key = { manager: rs.rows[i].manager, year: rs.rows[i].year };
-                var key = rs.rows[i].vs + "-" + rs.rows[i].year;
-                if (scoreMap.has(key)) {
-                  var old = scoreMap.get(key);
-                  var entry = { vs: old.vs, year: old.year, totalPoints: parseFloat(old.totalPoints)
-                       + parseFloat(rs.rows[i].score), numGames: old.numGames + 1}
-                  scoreMap.set(key, entry);
-                } else {
-                  var entry = { vs: rs.rows[i].vs, year: rs.rows[i].year, totalPoints: parseFloat(rs.rows[i].score), numGames: 1 }
-                  scoreMap.set(key, entry);
-                }
-              }
-            }
-            var minEntry = { totalPoints: 9999 };
-            let hasCompletedSeason = false;
-            for(let [k, v] of scoreMap){
-              if (v.numGames == leagueSettings[v.year].scheduleSettings.matchupPeriodCount){
-                hasCompletedSeason = true;
-                if(parseFloat(v.totalPoints) < parseFloat(minEntry.totalPoints)){
-                  minEntry.totalPoints = parseFloat(v.totalPoints);
-                  minEntry.numGames = leagueSettings[v.year].matchupPeriodCount;
-                  minEntry.vs = v.vs;
-                  minEntry.year = v.year;
-                }
-              }
-            }
-            if(hasCompletedSeason) callback(minEntry);
-            else callback({
-              totalPoints: 'N/A',
-              numGames: 'N/A',
-              vs: 'N/A',
-              year: 'N/A'
-            });
-          }
-        });
-  });
-}
-
-const getSmallestMarginMatchup = (db, callback) => {
-  let query = "SELECT manager, matchupTotal, score, year, week, vs, winLoss, pointDiff FROM matchups WHERE winLoss = 1 AND pointDiff <> 0 ORDER BY pointDiff ASC LIMIT 1";
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            callback(rs.rows[0]);
-          }
-        });
-  });
-}
-
-const getBiggestBlowoutMatchup = (db, callback) => {
-  let query = "SELECT manager, matchupTotal, score, year, week, vs, winLoss, pointDiff FROM matchups WHERE winLoss = 1 ORDER BY pointDiff DESC LIMIT 1";
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            callback(rs.rows[0]);
-          }
-        });
-  });
-}
-
-
-const getLongestWinStreak = (db, callback) => {
-  let query = "SELECT manager, year, week, winLoss FROM matchups ORDER BY manager ASC, year ASC, week ASC";
-  db.transaction((tx) => {
-    tx.executeSql(query, [],
-      (tx, rs) => {
-        if(rs.rows.length === 0) {
-          callback(null);
-        } else {
-          var topWinStreak = [];
-          var currWinStreak = [];
-          var allWinStreaks = { manager: "", years: "", games: [] };
-          var isWinning = -1;
-          var currManager = rs.rows[0].manager;
-          for(var i=0; i<rs.rows.length; i++){
-            if(currManager !== rs.rows[i].manager){
-              currWinStreak = [];
-              isWinning = -1;
-              currManager = rs.rows[i].manager;
-            }
-            if(rs.rows[i].winLoss === 1){
-              if(isWinning === 1){
-                currWinStreak.push(rs.rows[i])
-              } else {
-                currWinStreak = [rs.rows[i]];
-                isWinning = 1;
-              }
-            } else if(rs.rows[i].winLoss === 2){
-              isWinning = 0;
-              currWinStreak = [];
-            } else {
-              isWinning = 2
-              currWinStreak = []
-            }
-            if(currWinStreak.length === topWinStreak.length){
-              if(!allWinStreaks.games === currWinStreak) {
-                allWinStreaks.games = currWinStreak
-              }
-            } else if(currWinStreak.length > topWinStreak.length){
-              topWinStreak = currWinStreak;
-              allWinStreaks.games = topWinStreak;
-            }
-          }
-          allWinStreaks.years = allWinStreaks.games[0].year + "-" + allWinStreaks.games[allWinStreaks.games.length-1].year;
-          allWinStreaks.manager = allWinStreaks.games[0].manager;
-          callback(allWinStreaks);
-        }
-      });
-  });
-}
-
-const getLongestLosingStreak = (db, callback) => {
-  let query = "SELECT manager, year, week, winLoss FROM matchups ORDER BY manager ASC, year ASC, week ASC";
-  db.transaction((tx) => {
-    tx.executeSql(query, [],
-      (tx, rs) => {
-        if(rs.rows.length === 0) {
-          callback(null);
-        } else {
-          var topLoseStreak = [];
-          var currLoseStreak = [];
-          var allLoseStreaks = { manager: "", years: "", games: [] };
-          var isLosing = -1;
-          var currManager = rs.rows[0].manager;
-          for(var i=0; i<rs.rows.length; i++){
-            if(currManager !== rs.rows[i].manager){
-              currLoseStreak = [];
-              islosing = -1;
-              currManager = rs.rows[i].manager;
-            }
-            if(rs.rows[i].winLoss === 2){
-              if(isLosing === 1){
-                currLoseStreak.push(rs.rows[i])
-              } else {
-                currLoseStreak = [rs.rows[i]];
-                isLosing = 1;
-              }
-            } else if(rs.rows[i].winLoss === 1){
-              isLosing = 0;
-              currLoseStreak = [];
-            } else {
-              isLosing = 2
-              currLoseStreak = []
-            }
-            if(currLoseStreak.length === topLoseStreak.length){
-              if(!allLoseStreaks.games === currLoseStreak) {
-                allLoseStreaks.games = currLoseStreak
-              }
-            } else if(currLoseStreak.length > topLoseStreak.length){
-              topLoseStreak = currLoseStreak;
-              allLoseStreaks.games = topLoseStreak;
-            }
-          }
-          allLoseStreaks.years = allLoseStreaks.games[0].year + "-" + allLoseStreaks.games[allLoseStreaks.games.length-1].year;
-          allLoseStreaks.manager = allLoseStreaks.games[0].manager;
-          callback(allLoseStreaks);
-        }
-      });
-  });
-}
-
-const mapPositionAndTypeToKey = (position, type) => {
-  let returnString = positionsByESPNValue[position];
-  if (type === "game") {
-    returnString  += "G";
-  } else {
-    returnString  += "S";
-  }
-  return returnString;
-}
-
-const getMostPointsPlayerGame = (db, playerPosition, leagueDict, callback) => {
-  let query = "SELECT player, playerPosition, score, year, week, manager FROM history WHERE playerPosition='"+positionsByESPNValue[playerPosition]+"' AND score<>'undefined' ORDER BY score DESC LIMIT 1";
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-            let localStorageRecord = leagueDict[mapPositionAndTypeToKey(playerPosition, 'game').replace('\/','')];
-            if(localStorageRecord && parseFloat(localStorageRecord.score) > rs.rows[0].score) {
-              callback({
-                score: localStorageRecord.score,
-                player: localStorageRecord.name,
-                year: localStorageRecord.date,
-              });
-            } else {
-              callback(rs.rows[0]);
-            }
-          }
-        });
-  });
-}
-
-const getMostPointsPlayerSeason = (db, playerPosition, leagueSettings, leagueDict, callback) => {
-  let query = "SELECT player, playerPosition, score, year, week, manager FROM history WHERE playerPosition='"+positionsByESPNValue[playerPosition]+"' AND score<>'undefined' ORDER BY score DESC";
-  db.transaction((tx) => {
-      tx.executeSql(query, [],
-        (tx, rs) => {
-          if(rs.rows.length === 0) {
-            callback(null);
-          } else {
-              var scoreMap = new Map();
-              for(var i=0; i<rs.rows.length; i++) {
-                if(rs.rows[i].week < leagueSettings[rs.rows[i].year].scheduleSettings.matchupPeriodCount+1){
-                  //var key = { manager: rs.rows[i].manager, year: rs.rows[i].year };
-                  var key = rs.rows[i].player + "++-++" + rs.rows[i].year;
-                  if(scoreMap.has(key)) {
-                    var old = scoreMap.get(key);
-                    scoreMap.set(key, parseFloat(old) + parseFloat(rs.rows[i].score));
-                  } else {
-                    scoreMap.set(key, parseFloat(rs.rows[i].score));
-                  }
-                }
-              }
-              var maxEntry = { score: 0 };
-              for(let [k, v] of scoreMap){
-                if(parseFloat(maxEntry.score) < parseFloat(v)){
-                    maxEntry.score = parseFloat(v);
-                    maxEntry.player = k.split("++-++")[0];
-                    maxEntry.year = k.split("++-++")[1];
-                }
-              }
-              let localStorageRecord = leagueDict[mapPositionAndTypeToKey(playerPosition, 'season').replace('\/','')];
-              if(localStorageRecord && localStorageRecord.score > maxEntry.score) {
-                callback({
-                  score: localStorageRecord.score,
-                  player: localStorageRecord.name,
-                  year: localStorageRecord.date,
-                });
-              } else {
-                callback(maxEntry);
-              }
-          }
-        });
-  });
-}
-
-const mergeDataIntoRecordBook = (db, playerPositions, leagueSettings, leagueLocalStorage, callback) => {
-  var records = {};
-  chrome.storage.sync.get(['league-' + leagueId], (response) => {
-    const leagueDict = (response['league-' + leagueId]) ? response['league-' + leagueId] : {};
-    getMostPointsGame(db, function(resultMPG){
-      records["mostPointsGame"] = resultMPG;
-      getMostPointsSeason(db, leagueSettings, function(resultMPS){
-        records["mostPointsSeason"] = resultMPS;
-        getMostPointsMatchup(db, function(resultMPM){
-          records["mostPointsMatchup"] = resultMPM;
-          getFewestPointsGame(db, function(resultFPG){
-            records["fewestPointsGame"] = resultFPG;
-            getFewestPointsSeason(db, leagueSettings, function(resultFPS){
-              records["fewestPointsSeason"] = resultFPS;
-              getFewestPointsMatchup(db, function(resultFPM){
-                records["fewestPointsMatchup"] = resultFPM;
-                getSmallestMarginMatchup(db, function(resultSMM){
-                  records["smallestMarginMatchup"] = resultSMM;
-                  getBiggestBlowoutMatchup(db, function(resultBBM){
-                    records["biggestBlowoutMatchup"] = resultBBM;
-                    getMostPointsAllowedSeason(db, leagueSettings, function(resultMPAS){
-                      records["mostPointsAllowedSeason"] = resultMPAS;
-                      getFewestPointsAllowedSeason(db, leagueSettings, function(resultFPAS){
-                        records["fewestPointsAllowedSeason"] = resultFPAS;
-                        getLongestWinStreak(db, function(resultLWS){
-                          records["winStreak"] = resultLWS;
-                          getLongestLosingStreak(db, function(resultLLS){
-                            records["loseStreak"] = resultLLS;
-                            Object.keys(playerPositions).forEach(pos => {
-                              getMostPointsPlayerGame(db, playerPositions[pos], leagueDict, function(resultMPPG){
-                                records["mostPointsPlayerGame-"+pos] = resultMPPG;
-                              });
-                              getMostPointsPlayerSeason(db, playerPositions[pos], leagueSettings, leagueDict, function(resultMPPS){
-                                records["mostPointsPlayerSeason-"+pos] = resultMPPS;
-                                if (pos === "K"){
-                                  callback(generateRecordBookHTML(records, leagueDict));
-                                }
-                              });
-                            });
-                          });
-                        });
-                      });
-                    });
-                  });
-                });
-              });
-            });
-          });
-        });
-      });
+const getMostPointsSeason = async (leagueId, leagueSettings, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  if (!matchups.length) { callback(null); return; }
+  const scoreMap = new Map();
+  matchups.forEach(row => {
+    const ls = leagueSettings[row.year];
+    const periodCount = safeMatchupPeriodCount(ls);
+    if (periodCount == null || row.week >= periodCount + 1) return;
+    const key = row.manager + '++-++' + row.year;
+    const old = scoreMap.get(key) || { score: 0, numGames: 0 };
+    scoreMap.set(key, {
+      score: old.score + parseFloat(row.score || 0),
+      numGames: old.numGames + 1
     });
   });
-}
+  let maxEntry = { score: -Infinity };
+  let hasCompletedSeason = false;
+  for (const [k, v] of scoreMap) {
+    const tempYear = k.split('++-++')[1];
+    const periodCount = safeMatchupPeriodCount(leagueSettings[tempYear]);
+    if (periodCount != null && v.numGames === periodCount) {
+      hasCompletedSeason = true;
+      if (v.score > maxEntry.score) {
+        maxEntry = { score: v.score, manager: k.split('++-++')[0], year: tempYear };
+      }
+    }
+  }
+  callback(hasCompletedSeason ? maxEntry : null);
+};
 
-const getManagerName = (manager, managerMap) => {
-  return (managerMap && managerMap[manager]) ? managerMap[manager] : manager;
-}
+const getMostPointsMatchup = async (leagueId, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  const sorted = [...matchups].sort((a, b) => parseFloat(b.matchupTotal || 0) - parseFloat(a.matchupTotal || 0));
+  callback(matchups.length ? sorted[0] : null);
+};
+
+const getTop10HighestScoringWeeks = async (leagueId, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  const sorted = [...matchups].sort((a, b) => parseFloat(b.score || 0) - parseFloat(a.score || 0));
+  callback(sorted.slice(0, 10));
+};
+
+const getFewestPointsGame = async (leagueId, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  const aboveZero = matchups.filter(m => parseFloat(m.score || 0) > 0);
+  const sorted = [...aboveZero].sort((a, b) => parseFloat(a.score || 0) - parseFloat(b.score || 0));
+  callback(sorted.length ? sorted[0] : null);
+};
+
+const getMostPointsAllowedSeason = async (leagueId, leagueSettings, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  if (!matchups.length) { callback(null); return; }
+  const scoreMap = new Map();
+  matchups.forEach(row => {
+    const ls = leagueSettings[row.year];
+    const periodCount = safeMatchupPeriodCount(ls);
+    if (periodCount == null || row.week >= periodCount + 1) return;
+    const key = row.vs + '-' + row.year;
+    const old = scoreMap.get(key) || { vs: row.vs, year: row.year, totalPoints: 0, numGames: 0 };
+    scoreMap.set(key, {
+      vs: row.vs,
+      year: row.year,
+      totalPoints: old.totalPoints + parseFloat(row.score || 0),
+      numGames: old.numGames + 1
+    });
+  });
+  let maxEntry = { totalPoints: -Infinity };
+  let hasCompletedSeason = false;
+  for (const [, v] of scoreMap) {
+    const periodCount = safeMatchupPeriodCount(leagueSettings[v.year]);
+    if (periodCount != null && v.numGames === periodCount) {
+      hasCompletedSeason = true;
+      if (v.totalPoints > maxEntry.totalPoints) maxEntry = v;
+    }
+  }
+  callback(hasCompletedSeason ? maxEntry : null);
+};
+
+const getFewestPointsAllowedSeason = async (leagueId, leagueSettings, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  if (!matchups.length) { callback(null); return; }
+  const scoreMap = new Map();
+  matchups.forEach(row => {
+    const ls = leagueSettings[row.year];
+    const periodCount = safeMatchupPeriodCount(ls);
+    if (periodCount == null || row.week >= periodCount + 1) return;
+    const key = row.vs + '-' + row.year;
+    const old = scoreMap.get(key) || { vs: row.vs, year: row.year, totalPoints: 0, numGames: 0 };
+    scoreMap.set(key, {
+      vs: row.vs,
+      year: row.year,
+      totalPoints: old.totalPoints + parseFloat(row.score || 0),
+      numGames: old.numGames + 1
+    });
+  });
+  let minEntry = { totalPoints: 9999 };
+  let hasCompletedSeason = false;
+  for (const [, v] of scoreMap) {
+    const periodCount = safeMatchupPeriodCount(leagueSettings[v.year]);
+    if (periodCount != null && v.numGames === periodCount) {
+      hasCompletedSeason = true;
+      if (v.totalPoints < minEntry.totalPoints) {
+        minEntry = { ...v, totalPoints: v.totalPoints };
+      }
+    }
+  }
+  callback(hasCompletedSeason ? minEntry : { totalPoints: 'N/A', numGames: 'N/A', vs: 'N/A', year: 'N/A' });
+};
+
+const getSmallestMarginMatchup = async (leagueId, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  const wins = matchups.filter(m => m.winLoss === 1 && m.pointDiff != 0);
+  const sorted = [...wins].sort((a, b) => Math.abs(parseFloat(a.pointDiff || 0)) - Math.abs(parseFloat(b.pointDiff || 0)));
+  callback(sorted.length ? sorted[0] : null);
+};
+
+const getBiggestBlowoutMatchup = async (leagueId, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  const wins = matchups.filter(m => m.winLoss === 1);
+  const sorted = [...wins].sort((a, b) => parseFloat(b.pointDiff || 0) - parseFloat(a.pointDiff || 0));
+  callback(sorted.length ? sorted[0] : null);
+};
+
+const dedupeMatchupsByManagerYearWeek = (matchups) => {
+  const seen = new Set();
+  return matchups.filter(m => {
+    const key = String(m.manager) + '|' + m.year + '|' + m.week;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+const getLongestWinStreak = async (leagueId, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  if (!matchups.length) { callback(null); return; }
+  const deduped = dedupeMatchupsByManagerYearWeek(matchups);
+  const sorted = [...deduped].sort((a, b) => (String(a.manager).localeCompare(String(b.manager))) || (a.year - b.year) || (a.week - b.week));
+  let topWinStreak = [];
+  let currWinStreak = [];
+  let allWinStreaks = { manager: '', years: '', games: [] };
+  let isWinning = -1;
+  let currManager = sorted[0].manager;
+  for (const row of sorted) {
+    if (currManager !== row.manager) {
+      currWinStreak = [];
+      isWinning = -1;
+      currManager = row.manager;
+    }
+    if (row.winLoss === 1) {
+      if (isWinning === 1) currWinStreak.push(row);
+      else { currWinStreak = [row]; isWinning = 1; }
+    } else if (row.winLoss === 2) {
+      isWinning = 0;
+      currWinStreak = [];
+    } else {
+      isWinning = 2;
+      currWinStreak = [];
+    }
+    if (currWinStreak.length >= topWinStreak.length) {
+      if (currWinStreak.length > topWinStreak.length) {
+        topWinStreak = currWinStreak;
+        allWinStreaks.games = topWinStreak;
+      }
+    }
+  }
+  if (allWinStreaks.games.length) {
+    allWinStreaks.years = allWinStreaks.games[0].year + '-' + allWinStreaks.games[allWinStreaks.games.length - 1].year;
+    allWinStreaks.manager = allWinStreaks.games[0].manager;
+  }
+  callback(allWinStreaks);
+};
+
+const getLongestLosingStreak = async (leagueId, callback) => {
+  const { matchups } = await getLeagueData(leagueId);
+  if (!matchups.length) { callback(null); return; }
+  const deduped = dedupeMatchupsByManagerYearWeek(matchups);
+  const sorted = [...deduped].sort((a, b) => (String(a.manager).localeCompare(String(b.manager))) || (a.year - b.year) || (a.week - b.week));
+  let topLoseStreak = [];
+  let currLoseStreak = [];
+  let allLoseStreaks = { manager: '', years: '', games: [] };
+  let isLosing = -1;
+  let currManager = sorted[0].manager;
+  for (const row of sorted) {
+    if (currManager !== row.manager) {
+      currLoseStreak = [];
+      isLosing = -1;
+      currManager = row.manager;
+    }
+    if (row.winLoss === 2) {
+      if (isLosing === 1) currLoseStreak.push(row);
+      else { currLoseStreak = [row]; isLosing = 1; }
+    } else if (row.winLoss === 1) {
+      isLosing = 0;
+      currLoseStreak = [];
+    } else {
+      isLosing = 2;
+      currLoseStreak = [];
+    }
+    if (currLoseStreak.length >= topLoseStreak.length) {
+      if (currLoseStreak.length > topLoseStreak.length) {
+        topLoseStreak = currLoseStreak;
+        allLoseStreaks.games = topLoseStreak;
+      }
+    }
+  }
+  if (allLoseStreaks.games.length) {
+    allLoseStreaks.years = allLoseStreaks.games[0].year + '-' + allLoseStreaks.games[allLoseStreaks.games.length - 1].year;
+    allLoseStreaks.manager = allLoseStreaks.games[0].manager;
+  }
+  callback(allLoseStreaks);
+};
+
+const mapPositionAndTypeToKey = (position, type) => {
+  const s = (typeof positionsByESPNValue !== 'undefined' && positionsByESPNValue) ? positionsByESPNValue[position] : '';
+  return s ? (type === 'game' ? s + 'G' : s + 'S') : '';
+};
+
+const getMostPointsPlayerGame = async (leagueId, playerPosition, leagueDict, callback) => {
+  const { history } = await getLeagueData(leagueId);
+  const pos = positionsByESPNValue?.[playerPosition];
+  const filtered = pos ? history.filter(h => h.playerPosition === pos && h.score != null && h.score !== 'undefined') : [];
+  const sorted = [...filtered].sort((a, b) => parseFloat(b.score) - parseFloat(a.score));
+  const dbRecord = sorted.length ? sorted[0] : null;
+  const localKey = mapPositionAndTypeToKey(playerPosition, 'game').replace('/', '');
+  const localStorageRecord = leagueDict[localKey];
+  if (localStorageRecord && parseFloat(localStorageRecord.score) > (dbRecord ? parseFloat(dbRecord.score) : 0)) {
+    callback({ score: localStorageRecord.score, player: localStorageRecord.name, year: localStorageRecord.date });
+  } else {
+    callback(dbRecord);
+  }
+};
+
+const getMostPointsPlayerSeason = async (leagueId, playerPosition, leagueSettings, leagueDict, callback) => {
+  const { history } = await getLeagueData(leagueId);
+  const pos = positionsByESPNValue?.[playerPosition];
+  const filtered = pos ? history.filter(h => h.playerPosition === pos && h.score != null && h.score !== 'undefined') : [];
+  if (!filtered.length) { callback(null); return; }
+  const scoreMap = new Map();
+  filtered.forEach(row => {
+    const periodCount = safeMatchupPeriodCount(leagueSettings[row.year]);
+    if (periodCount == null || row.week >= periodCount + 1) return;
+    const key = row.player + '++-++' + row.year;
+    scoreMap.set(key, (scoreMap.get(key) || 0) + parseFloat(row.score));
+  });
+  let maxEntry = { score: 0 };
+  for (const [k, v] of scoreMap) {
+    if (v > maxEntry.score) {
+      maxEntry = { score: v, player: k.split('++-++')[0], year: k.split('++-++')[1] };
+    }
+  }
+  const localKey = mapPositionAndTypeToKey(playerPosition, 'season').replace('/', '');
+  const localStorageRecord = leagueDict[localKey];
+  if (localStorageRecord && parseFloat(localStorageRecord.score) > maxEntry.score) {
+    callback({ score: localStorageRecord.score, player: localStorageRecord.name, year: localStorageRecord.date });
+  } else {
+    callback(maxEntry);
+  }
+};
+
+const mergeDataIntoRecordBook = async (leagueId, playerPositions, leagueSettings, leagueLocalStorage, ownerIdToName, callback) => {
+  const response = await chrome.storage.sync.get(['league-' + leagueId]);
+  const syncData = response['league-' + leagueId] || {};
+  const leagueDict = { ...(leagueLocalStorage || {}), ...syncData, ownerIdToName: ownerIdToName || {} };
+  const records = {};
+  records.mostPointsGame = await new Promise(r => getMostPointsGame(leagueId, r));
+  records.mostPointsSeason = await new Promise(r => getMostPointsSeason(leagueId, leagueSettings, r));
+  records.mostPointsMatchup = await new Promise(r => getMostPointsMatchup(leagueId, r));
+  records.fewestPointsGame = await new Promise(r => getFewestPointsGame(leagueId, r));
+  records.smallestMarginMatchup = await new Promise(r => getSmallestMarginMatchup(leagueId, r));
+  records.biggestBlowoutMatchup = await new Promise(r => getBiggestBlowoutMatchup(leagueId, r));
+  records.mostPointsAllowedSeason = await new Promise(r => getMostPointsAllowedSeason(leagueId, leagueSettings, r));
+  records.fewestPointsAllowedSeason = await new Promise(r => getFewestPointsAllowedSeason(leagueId, leagueSettings, r));
+  records.winStreak = await new Promise(r => getLongestWinStreak(leagueId, r));
+  records.loseStreak = await new Promise(r => getLongestLosingStreak(leagueId, r));
+  records.top10HighestScoringWeeks = await new Promise(r => getTop10HighestScoringWeeks(leagueId, r));
+  const displayPosKeys = ['QB', 'RB', 'WR', 'TE'];
+  const posToEspan = { QB: '0.0', RB: '2.0', WR: '4.0', TE: '6.0', DST: '16.0', K: '17.0' };
+  for (const pos of displayPosKeys) {
+    const espanVal = playerPositions[pos] || playerPositions[pos === 'DST' ? 'D/ST' : pos];
+    if (!espanVal) continue;
+    records['mostPointsPlayerGame-' + pos] = await new Promise(r => getMostPointsPlayerGame(leagueId, espanVal, leagueDict, r));
+    records['mostPointsPlayerSeason-' + pos] = await new Promise(r => getMostPointsPlayerSeason(leagueId, espanVal, leagueSettings, leagueDict, r));
+  }
+  callback(generateRecordBookHTML(records, leagueDict));
+};
+
+const fmtNum = (n) => {
+  if (n == null || n === '' || isNaN(n) || n === 'N/A') return n;
+  const num = Number(n);
+  const str = num % 1 === 0 ? String(num) : num.toFixed(2);
+  return str.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+};
 
 const roundScore = (score) => {
-  console.log(score)
-  if(score === 'N/A') return score;
-  else if(score % 1 === 0) {
-    return score;
-  } else {
-    return parseFloat(score).toFixed(2);
-  }
-}
+  if (score === 'N/A') return score;
+  if (score == null || isNaN(score)) return score;
+  return fmtNum(score);
+};
+
+const _name = (leagueDict) => (m) => getManagerDisplayName(m, leagueDict);
+
+const formatName = (s) => {
+  if (!s || typeof s !== 'string') return s;
+  return s.trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+};
+
+const weeklySuffix = (r) => (r && (r.week != null || r.year != null)) ? ' (' + [r.week, r.year].filter(Boolean).join(', ') + ')' : '';
+const seasonSuffix = (year) => (year != null) ? ' (' + year + ')' : '';
 
 const generateRecordBookHTML = (records, leagueDict) => {
+  const name = _name(leagueDict);
+  let mostMatchupString = records.mostPointsMatchup
+    ? name(records.mostPointsMatchup.manager) + ' (' + roundScore(records.mostPointsMatchup.score) + ') vs ' + name(records.mostPointsMatchup.vs) + ' (' + roundScore(parseFloat(records.mostPointsMatchup.matchupTotal - records.mostPointsMatchup.score)) + ')' + weeklySuffix(records.mostPointsMatchup)
+    : '';
+  let smallestMarginString = records.smallestMarginMatchup
+    ? name(records.smallestMarginMatchup.manager) + ' (' + roundScore(records.smallestMarginMatchup.score) + ') vs ' + name(records.smallestMarginMatchup.vs) + ' (' + roundScore(parseFloat(records.smallestMarginMatchup.matchupTotal - records.smallestMarginMatchup.score)) + ')' + weeklySuffix(records.smallestMarginMatchup)
+    : '';
+  let biggestBlowoutString = records.biggestBlowoutMatchup
+    ? name(records.biggestBlowoutMatchup.manager) + ' (' + roundScore(records.biggestBlowoutMatchup.score) + ') vs ' + name(records.biggestBlowoutMatchup.vs) + ' (' + roundScore(parseFloat(records.biggestBlowoutMatchup.matchupTotal - records.biggestBlowoutMatchup.score)) + ')' + weeklySuffix(records.biggestBlowoutMatchup)
+    : '';
 
-  mostMatchupString = getManagerName(records["mostPointsMatchup"].manager, leagueDict.managerMap) + " ("+roundScore(records["mostPointsMatchup"].score)+") vs " + getManagerName(records["mostPointsMatchup"].vs, leagueDict.managerMap) +" ("+roundScore(parseFloat(records["mostPointsMatchup"].matchupTotal-records["mostPointsMatchup"].score))+")";
-  fewestMatchupString = getManagerName(records["fewestPointsMatchup"].manager, leagueDict.managerMap) + " ("+roundScore(records["fewestPointsMatchup"].score)+") vs " + getManagerName(records["fewestPointsMatchup"].vs, leagueDict.managerMap) +" ("+roundScore(parseFloat(records["fewestPointsMatchup"].matchupTotal-records["fewestPointsMatchup"].score))+")";
-  smallestMarginString = getManagerName(records["smallestMarginMatchup"].manager, leagueDict.managerMap) + " ("+roundScore(records["smallestMarginMatchup"].score)+") vs " + getManagerName(records["smallestMarginMatchup"].vs, leagueDict.managerMap) +" ("+roundScore(parseFloat(records["smallestMarginMatchup"].matchupTotal-records["smallestMarginMatchup"].score))+")";
-  biggestBlowoutString = getManagerName(records["biggestBlowoutMatchup"].manager, leagueDict.managerMap) + " ("+roundScore(records["biggestBlowoutMatchup"].score)+") vs " + getManagerName(records["biggestBlowoutMatchup"].vs, leagueDict.managerMap) +" ("+roundScore(parseFloat(records["biggestBlowoutMatchup"].matchupTotal-records["biggestBlowoutMatchup"].score))+")";
-
-  resultString = "<div id='recordBook'>"
-  resultString = resultString + "<table>"
-  resultString = resultString + "<tr>"
-  resultString = resultString + "<th colspan='3'><h3>League Record Book</h3></th>"
-  resultString = resultString + "</tr>"
-  resultString = resultString + "<tr> <td class='column1'><b>Category</b></td><td class='column2'><b>Record</b></td><td class='column3'><b>Holder</b></td></tr>"
-  resultString = resultString + "<tr> <td class='recordType odd'>Most Points (Game) </td><td class='center odd'>" + roundScore(records["mostPointsGame"].score) + "</td><td class='center odd'>" + getManagerName(records["mostPointsGame"].manager, leagueDict.managerMap) + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType even'>Most Points (Season) </td><td class='center even'>" + roundScore(records["mostPointsSeason"].score) + "</td><td class='center even'>" + getManagerName(records["mostPointsSeason"].manager, leagueDict.managerMap) + " - " + records["mostPointsSeason"].year + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType odd'>Most Points (Matchup) </td><td class='center odd'>" + roundScore(records["mostPointsMatchup"].matchupTotal) + "</td><td class='center odd'>" + mostMatchupString + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType even'>Fewest Points (G) </td><td class='center even'>" + roundScore(records["fewestPointsGame"].score) + "</td><td class='center even'>" + getManagerName(records["fewestPointsGame"].manager, leagueDict.managerMap) + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType odd'>Fewest Points (S) </td><td class='center odd'>" + roundScore(records["fewestPointsSeason"].score) + "</td><td class='center odd'>" + getManagerName(records["fewestPointsSeason"].manager, leagueDict.managerMap) + " - " + records["fewestPointsSeason"].year + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType even'>Fewest Points (M) </td><td class='center even'>" + roundScore(records["fewestPointsMatchup"].matchupTotal) + "</td><td class='center even'>" + fewestMatchupString + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType odd'>Smallest Margin of Victory (M) </td><td class='center odd'>" + roundScore(records["smallestMarginMatchup"].pointDiff) + "</td><td class='center odd'>" + smallestMarginString + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType even'>Biggest Blowout (M) </td><td class='center even'>" + roundScore(records["biggestBlowoutMatchup"].pointDiff) + "</td><td class='center even'>" + biggestBlowoutString + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType odd'>Most Points Allowed (S) </td><td class='center odd'>" + roundScore(records["mostPointsAllowedSeason"].totalPoints) + "</td><td class='center odd'>" + getManagerName(records["mostPointsAllowedSeason"].vs, leagueDict.managerMap) + " - " + records["mostPointsAllowedSeason"].year + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType even'>Fewest Points Allowed (S) </td><td class='center even'>" + roundScore(records["fewestPointsAllowedSeason"].totalPoints) + "</td><td class='center even'>" + getManagerName(records["fewestPointsAllowedSeason"].vs, leagueDict.managerMap) + " - " + records["fewestPointsAllowedSeason"].year + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType odd'>Longest Win Streak </td><td class='center odd'>" + records["winStreak"].games.length + "</td><td class='center odd'>" + getManagerName(records["winStreak"].manager, leagueDict.managerMap) + "</td></tr>"
-  resultString = resultString + "<tr> <td class='recordType even'>Longest Losing Streak </td><td class='center even'>" + records["loseStreak"].games.length + "</td><td class='center even'>" + getManagerName(records["loseStreak"].manager, leagueDict.managerMap) + "</td></tr>";
-console.log(leagueDict, !leagueDict.hidePlayerRecords);
-  if(leagueDict && !leagueDict.hidePlayerRecords) {
-    console.log("here", records);
-    if(records["mostPointsPlayerGame-QB"]) resultString = resultString + "<tr> <td class='recordType odd'>Most Points-QB (G) </td><td class='center odd'>" + roundScore(records["mostPointsPlayerGame-QB"].score) + "</td><td class='center odd'>" + records["mostPointsPlayerGame-QB"].player + "</td></tr>"
-    if(records["mostPointsPlayerSeason-QB"]) resultString = resultString + "<tr> <td class='recordType even'>Most Points-QB (S) </td><td class='center even'>" + roundScore(records["mostPointsPlayerSeason-QB"].score) + "</td><td class='center even'>" + records["mostPointsPlayerSeason-QB"].player + " - " + records["mostPointsPlayerSeason-QB"].year + "</td></tr>"
-    if(records["mostPointsPlayerGame-RB"]) resultString = resultString + "<tr> <td class='recordType odd'>Most Points-RB (G) </td><td class='center odd'>" + roundScore(records["mostPointsPlayerGame-RB"].score) + "</td><td class='center odd'>" + records["mostPointsPlayerGame-RB"].player + "</td></tr>"
-    if(records["mostPointsPlayerSeason-RB"]) resultString = resultString + "<tr> <td class='recordType even'>Most Points-RB (S) </td><td class='center even'>" + roundScore(records["mostPointsPlayerSeason-RB"].score) + "</td><td class='center even'>" + records["mostPointsPlayerSeason-RB"].player + " - " + records["mostPointsPlayerSeason-RB"].year + "</td></tr>"
-    if(records["mostPointsPlayerGame-WR"]) resultString = resultString + "<tr> <td class='recordType odd'>Most Points-WR (G) </td><td class='center odd'>" + roundScore(records["mostPointsPlayerGame-WR"].score) + "</td><td class='center odd'>" + records["mostPointsPlayerGame-WR"].player + "</td></tr>"
-    if(records["mostPointsPlayerSeason-WR"]) resultString = resultString + "<tr> <td class='recordType even'>Most Points-WR (S) </td><td class='center even'>" + roundScore(records["mostPointsPlayerSeason-WR"].score) + "</td><td class='center even'>" + records["mostPointsPlayerSeason-WR"].player + " - " + records["mostPointsPlayerSeason-WR"].year + "</td></tr>"
-    if(records["mostPointsPlayerGame-TE"]) resultString = resultString + "<tr> <td class='recordType odd'>Most Points-TE (G) </td><td class='center odd'>" + roundScore(records["mostPointsPlayerGame-TE"].score) + "</td><td class='center odd'>" + records["mostPointsPlayerGame-TE"].player + "</td></tr>"
-    if(records["mostPointsPlayerSeason-TE"]) resultString = resultString + "<tr> <td class='recordType even'>Most Points-TE (S) </td><td class='center even'>" + roundScore(records["mostPointsPlayerSeason-TE"].score) + "</td><td class='center even'>" + records["mostPointsPlayerSeason-TE"].player + " - " + records["mostPointsPlayerSeason-TE"].year + "</td></tr>"
-    if(records["mostPointsPlayerGame-DST"]) resultString = resultString + "<tr> <td class='recordType odd'>Most Points-D/ST (G) </td><td class='center odd'>" + roundScore(records["mostPointsPlayerGame-DST"].score) + "</td><td class='center odd'>" + records["mostPointsPlayerGame-DST"].player + "</td></tr>"
-    if(records["mostPointsPlayerSeason-DST"]) resultString = resultString + "<tr> <td class='recordType even'>Most Points-D/ST (S) </td><td class='center even'>" + roundScore(records["mostPointsPlayerSeason-DST"].score) + "</td><td class='center even'>" + records["mostPointsPlayerSeason-DST"].player + " - " + records["mostPointsPlayerSeason-DST"].year + "</td></tr>"
-    if(records["mostPointsPlayerGame-K"]) resultString = resultString + "<tr> <td class='recordType odd'>Most Points-K (G) </td><td class='center odd'>" + roundScore(records["mostPointsPlayerGame-K"].score) + "</td><td class='center odd'>" + records["mostPointsPlayerGame-K"].player + "</td></tr>"
-    if(records["mostPointsPlayerSeason-K"]) resultString = resultString + "<tr> <td class='recordType even'>Most Points-K (S) </td><td class='center even'>" + roundScore(records["mostPointsPlayerSeason-K"].score) + "</td><td class='center even'>" + records["mostPointsPlayerSeason-K"].player + " - " + records["mostPointsPlayerSeason-K"].year + "</td></tr>"
+  let resultString = "<div id='recordBook'><table><tr><th colspan='3'><h3>League Record Book</h3></th></tr>";
+  resultString += "<tr><td class='column1'><b>Category</b></td><td class='column2'><b>Record</b></td><td class='column3'><b>Holder</b></td></tr>";
+  if (records.mostPointsGame) resultString += "<tr><td class='recordType odd'>Most Points (Game)</td><td class='center odd'>" + roundScore(records.mostPointsGame.score) + "</td><td class='center odd'>" + name(records.mostPointsGame.manager) + weeklySuffix(records.mostPointsGame) + "</td></tr>";
+  if (records.mostPointsSeason) resultString += "<tr><td class='recordType even'>Most Points (Season)</td><td class='center even'>" + roundScore(records.mostPointsSeason.score) + "</td><td class='center even'>" + name(records.mostPointsSeason.manager) + seasonSuffix(records.mostPointsSeason.year) + "</td></tr>";
+  if (records.mostPointsMatchup) resultString += "<tr><td class='recordType odd'>Most Points (Matchup)</td><td class='center odd'>" + roundScore(records.mostPointsMatchup.matchupTotal) + "</td><td class='center odd'>" + mostMatchupString + "</td></tr>";
+  if (records.fewestPointsGame) resultString += "<tr><td class='recordType even'>Lowest Week</td><td class='center even'>" + roundScore(records.fewestPointsGame.score) + "</td><td class='center even'>" + name(records.fewestPointsGame.manager) + weeklySuffix(records.fewestPointsGame) + "</td></tr>";
+  if (records.smallestMarginMatchup) resultString += "<tr><td class='recordType odd'>Smallest Margin of Victory (M)</td><td class='center odd'>" + roundScore(records.smallestMarginMatchup.pointDiff) + "</td><td class='center odd'>" + smallestMarginString + "</td></tr>";
+  if (records.biggestBlowoutMatchup) resultString += "<tr><td class='recordType even'>Biggest Blowout (M)</td><td class='center even'>" + roundScore(records.biggestBlowoutMatchup.pointDiff) + "</td><td class='center even'>" + biggestBlowoutString + "</td></tr>";
+  if (records.mostPointsAllowedSeason) resultString += "<tr><td class='recordType odd'>Most Points Allowed (S)</td><td class='center odd'>" + roundScore(records.mostPointsAllowedSeason.totalPoints) + "</td><td class='center odd'>" + name(records.mostPointsAllowedSeason.vs) + seasonSuffix(records.mostPointsAllowedSeason.year) + "</td></tr>";
+  if (records.fewestPointsAllowedSeason) resultString += "<tr><td class='recordType even'>Fewest Points Allowed (S)</td><td class='center even'>" + roundScore(records.fewestPointsAllowedSeason.totalPoints) + "</td><td class='center even'>" + name(records.fewestPointsAllowedSeason.vs) + seasonSuffix(records.fewestPointsAllowedSeason.year) + "</td></tr>";
+  if (records.winStreak && records.winStreak.games) resultString += "<tr><td class='recordType odd'>Longest Win Streak</td><td class='center odd'>" + records.winStreak.games.length + "</td><td class='center odd'>" + name(records.winStreak.manager) + "</td></tr>";
+  if (records.loseStreak && records.loseStreak.games) resultString += "<tr><td class='recordType even'>Longest Losing Streak</td><td class='center even'>" + records.loseStreak.games.length + "</td><td class='center even'>" + name(records.loseStreak.manager) + "</td></tr>";
+  if (leagueDict && !leagueDict.hidePlayerRecords) {
+    const posList = ['QB', 'RB', 'WR', 'TE'];
+    for (const pos of posList) {
+      const displayName = pos;
+      const gameKey = 'mostPointsPlayerGame-' + pos;
+      const seasonKey = 'mostPointsPlayerSeason-' + pos;
+      if (records[gameKey]) resultString += "<tr><td class='recordType odd'>Most Points-" + displayName + " (G)</td><td class='center odd'>" + roundScore(records[gameKey].score) + "</td><td class='center odd'>" + formatName(records[gameKey].player) + weeklySuffix(records[gameKey]) + "</td></tr>";
+      if (records[seasonKey]) resultString += "<tr><td class='recordType even'>Most Points-" + displayName + " (S)</td><td class='center even'>" + roundScore(records[seasonKey].score) + "</td><td class='center even'>" + formatName(records[seasonKey].player) + seasonSuffix(records[seasonKey].year) + "</td></tr>";
+    }
   }
-  resultString = resultString + "</table></div>"
-  console.log(resultString)
+  resultString += '</table>';
+
+  if (records.top10HighestScoringWeeks && records.top10HighestScoringWeeks.length) {
+    resultString += "<table class='top10-weeks'><tr><th colspan='3'><h3>Top 10 Highest Scoring Weeks</h3></th></tr>";
+    resultString += "<tr><td class='column1'><b>Manager</b></td><td class='column2'><b>Week/Year</b></td><td class='column3'><b>Points</b></td></tr>";
+    records.top10HighestScoringWeeks.forEach((row, i) => {
+      const rowClass = i % 2 === 0 ? 'odd' : 'even';
+      const weekYearStr = (row.week != null || row.year != null) ? [row.week, row.year].filter(Boolean).join(', ') : '-';
+      resultString += "<tr><td class='recordType " + rowClass + "'>" + name(row.manager) + "</td><td class='center " + rowClass + "'>" + weekYearStr + "</td><td class='center " + rowClass + "'>" + roundScore(row.score) + "</td></tr>";
+    });
+    resultString += '</table>';
+  }
+
+  resultString += '</div>';
   return resultString;
-}
+};
